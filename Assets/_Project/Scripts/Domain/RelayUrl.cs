@@ -17,7 +17,8 @@ public static class RelayUrl
         return true;
     }
 
-    static bool IsLocal(Uri url)
+    /// <summary>直接書かれたローカルやプライベートのアドレスか。</summary>
+    internal static bool IsLocal(Uri url)
     {
         var host = url.DnsSafeHost.TrimEnd('.').ToLowerInvariant();
         if (IPAddress.TryParse(host, out var address)) return IsLocal(address);

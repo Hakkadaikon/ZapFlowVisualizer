@@ -23,3 +23,7 @@ Zap Flow Visualizer が使用している第三者ソフトウェア・データ
 ■ Liberation Sans (SIL Open Font License 1.1)
   TextMesh Pro 付属の既定フォント。全文は Licenses/LiberationSans-OFL.txt
   https://github.com/liberationfonts/liberation-fonts
+
+■ BOLT11 のテスト用の例 (CC BY 4.0)  Lightning Network Specification の著者
+  テストだけに使い、配布する Web 版には含まれない。
+  https://github.com/lightning/bolts
