@@ -1,0 +1,21 @@
+<!-- Tests/EditMode と、文書や版の確認を Unity なしで動かす。使い方: dotnet test Tools/CoreTests -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(Assets)_Project\Tests\EditMode\*.cs" />
+    <ProjectReference Include="Domain\ZapFlow.Domain.csproj" />
+    <ProjectReference Include="Application\ZapFlow.Application.csproj" />
+    <ProjectReference Include="ViewModel\ZapFlow.ViewModel.csproj" />
+    <ProjectReference Include="Infrastructure\ZapFlow.Infrastructure.csproj" />
+    <!-- .NET 10 では TimeProvider が標準にあるので、そちらへ転送する版を使う -->
+    <Reference Include="$(Assets)Plugins\NuGet\*.dll" Exclude="$(Assets)Plugins\NuGet\Microsoft.Bcl.TimeProvider.dll" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+</Project>

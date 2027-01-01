@@ -1,0 +1,1 @@
+{ "name": "ZapFlow.Platform.Web", "rootNamespace": "ZapFlow.Platform.Web", "references": ["ZapFlow.Application", "ZapFlow.Infrastructure", "UniTask"], "autoReferenced": true }

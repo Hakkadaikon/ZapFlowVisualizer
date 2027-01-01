@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CS8632;NU1701</NoWarn>
+    <Assets>$(MSBuildThisFileDirectory)..\..\Assets\</Assets>
+  </PropertyGroup>
+</Project>

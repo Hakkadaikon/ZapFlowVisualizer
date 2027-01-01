@@ -1,0 +1,30 @@
+name: CI
+
+# Unity のライセンスを置いていないので、Web 版のビルドはここでは動かない。
+# 同梱する DLL を使い、Unity に頼らない層のテストと、用語・版の確認を行う。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Test
+        run: dotnet test Tools/CoreTests/ZapFlow.CoreTests.csproj --nologo

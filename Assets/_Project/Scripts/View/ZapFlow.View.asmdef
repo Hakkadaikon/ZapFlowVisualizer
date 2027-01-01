@@ -1,0 +1,1 @@
+{ "name": "ZapFlow.View", "rootNamespace": "ZapFlow.View", "references": ["ZapFlow.ViewModel", "ZapFlow.Application", "ZapFlow.Domain", "UniTask", "R3.Unity", "ZString", "VContainer", "UnityEngine.UI", "Unity.TextMeshPro"], "autoReferenced": true }

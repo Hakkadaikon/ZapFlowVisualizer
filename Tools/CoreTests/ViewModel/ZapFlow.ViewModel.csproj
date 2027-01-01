@@ -1,0 +1,15 @@
+<!-- Unity と同じ .NET Standard 2.1 で、同梱する DLL を使ってコンパイルする -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Assets)_Project\Scripts\ViewModel\**\*.cs" />
+    <ProjectReference Include="..\Application\ZapFlow.Application.csproj" />
+    <ProjectReference Include="..\Domain\ZapFlow.Domain.csproj" />
+    <Reference Include="$(Assets)Plugins\NuGet\R3.dll" />
+    <Reference Include="$(Assets)Plugins\NuGet\ObservableCollections.dll" />
+    <Reference Include="$(Assets)Plugins\NuGet\ObservableCollections.R3.dll" />
+    <Reference Include="$(Assets)Plugins\NuGet\Microsoft.Bcl.TimeProvider.dll" />
+  </ItemGroup>
+</Project>

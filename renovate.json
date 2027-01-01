@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Tokyo",
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Unity のパッケージ（OpenUPM）",
+      "managerFilePatterns": ["/^Packages/manifest\\.json$/"],
+      "matchStrings": ["\"(?<depName>(?:com\\.cysharp|jp\\.hadashikick)\\.[^\"]+)\":\\s*\"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "unity3d-packages",
+      "registryUrlTemplate": "https://package.openupm.com"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "NuGet の版を変えたら、手元で Tools/NuGet/restore-nuget.ps1 を実行して同梱する DLL も入れ替える。Unity 側と版を揃える",
+      "matchPackageNames": ["R3", "ZLogger", "MemoryPack", "com.cysharp.r3", "com.cysharp.zlogger", "com.cysharp.memorypack", "com.cysharp.messagepipe", "com.cysharp.messagepipe.vcontainer"],
+      "groupName": "Unity と版を揃えるライブラリ"
+    },
+    {
+      "description": "Unity が同梱する 10.0 系から離れない",
+      "matchPackageNames": ["Microsoft.Extensions.**"],
+      "allowedVersions": "<11.0.0"
+    },
+    {
+      "description": "Unity Test Framework と同じ NUnit 3 系に留める",
+      "matchPackageNames": ["NUnit"],
+      "allowedVersions": "<4.0.0"
+    }
+  ]
+}

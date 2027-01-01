@@ -1,0 +1,1 @@
+{ "name": "ZapFlow.Bootstrap", "rootNamespace": "ZapFlow.Bootstrap", "references": ["ZapFlow.Domain", "ZapFlow.Application", "ZapFlow.ViewModel", "ZapFlow.Infrastructure", "ZapFlow.Platform.Web", "ZapFlow.View", "UniTask", "R3.Unity", "MessagePipe", "MessagePipe.VContainer", "VContainer", "ZString", "ZLogger.Unity"], "autoReferenced": true }

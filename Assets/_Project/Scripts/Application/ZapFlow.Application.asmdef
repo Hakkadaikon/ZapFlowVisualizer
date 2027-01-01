@@ -1,0 +1,1 @@
+{ "name": "ZapFlow.Application", "rootNamespace": "ZapFlow.Application", "references": ["ZapFlow.Domain"], "autoReferenced": true, "noEngineReferences": true }

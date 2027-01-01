@@ -1,0 +1,12 @@
+<!-- Unity と同じ .NET Standard 2.1 で、同梱する DLL を使ってコンパイルする -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Assets)_Project\Scripts\Infrastructure\**\*.cs" />
+    <ProjectReference Include="..\Application\ZapFlow.Application.csproj" />
+    <ProjectReference Include="..\Domain\ZapFlow.Domain.csproj" />
+    <Reference Include="$(Assets)Plugins\NuGet\NBitcoin.Secp256k1.dll" />
+  </ItemGroup>
+</Project>

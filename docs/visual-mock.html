@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zap Flow Visualizer</title>
+<meta name="claude:search" content="Nostr の Zap の手順を、送金者のアプリ、送金者のウォレット、中継ノード、受取人のウォレットサービス、Nostr リレー、Zap を表示するアプリのシーケンス図として3Dで見せる画面イメージ。違反した手順で止まる。トポロジ画面では公開チャネルを立体の星図で見せる。値はすべて架空。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#120f1a;--ink:#f1f0ed;--dim:#a8a9ac;--line:rgba(255,255,255,.13);--amber:#fff1dc;--red:#ff7466;--nos:#b794ff}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.65 "Zen Kaku Gothic New","Yu Gothic UI","Hiragino Sans","Noto Sans JP",sans-serif}
+canvas{position:fixed;inset:0;display:block;outline:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:4px}
+header{position:fixed;left:32px;top:26px;right:412px;display:flex;flex-wrap:wrap;gap:10px 10px;align-items:center;pointer-events:none}
+header>*{pointer-events:auto}
+h1{margin-right:8px;font-size:17px;font-weight:600;white-space:nowrap}
+.seg{display:flex;gap:2px;padding:4px;border-radius:99px!important}.seg::before{border-radius:99px!important}
+#lang{font:inherit;font-size:14px;color:var(--ink);background:none;border:0;padding:4px 8px;cursor:pointer}#lang option{background:#1d182b}#lang:focus-visible{outline:2px solid var(--nos);border-radius:99px}
+.seg button{color:#c9c4d6;font-size:14px;padding:4px 11px;border-radius:99px;white-space:nowrap;transition:color .25s,background .25s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{color:#fff;background:rgba(150,105,255,.42)}
+#zap{flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:10px;line-height:1.35;white-space:nowrap}
+#zap b{display:block;font-weight:500;font-size:14px}#zap small{font-size:13px;color:var(--dim)}
+#zap strong{display:flex;align-items:center;gap:7px;margin:0 12px;padding:5px 14px;border-radius:99px;background:#6a2be0;color:#fff;font-weight:600;font-size:14px}
+#zap q{quotes:"“" "”";margin-left:10px;color:var(--ink);font-size:14px}
+.av{width:36px;height:36px;border-radius:50%;overflow:hidden;display:grid;place-items:center;font-style:normal;font-weight:600;background:linear-gradient(140deg,#5d5a86,#2d2a4b);flex:none}.av canvas{position:static;width:100%;height:100%}
+.nip{display:flex;gap:8px;margin:0 0 12px}.nip b{font-weight:500;font-size:13px;color:#e3d5ff;background:rgba(123,63,242,.34);border-radius:99px;padding:2px 11px}
+:lang(ja) #zap q{quotes:"「" "」"}
+pre mark{background:none;color:var(--nos)}
+#labels button{position:fixed;left:0;top:0;text-align:center;white-space:nowrap;padding:4px 4px;transition:opacity .5s;will-change:transform}
+#labels b{display:block;font-weight:600;font-size:15px}#labels button>b{font-size:min(15px,calc(var(--lw) / 9.2));width:var(--lw);margin:auto;white-space:normal;line-height:1.35;word-break:auto-phrase}
+#labels span{color:var(--dim);font-size:13px}
+#labels small{display:block;width:var(--lw);margin:1px auto 2px;white-space:normal;text-wrap:balance;word-break:auto-phrase;line-height:1.4;font-size:13px;color:var(--ink);opacity:.82}
+#labels .bad span{color:var(--red)} #labels .ok span{color:var(--amber)}
+#labels .step{display:flex;align-items:center;gap:6px;padding:0 9px 0 3px;font-size:13.5px;line-height:21px;border-radius:99px;transition:opacity .3s,background .25s}
+#labels .step i{font-style:normal;font-size:12px;line-height:17px;min-width:17px;padding:0 3px;border-radius:99px;background:rgba(255,255,255,.14);color:#fff}#labels .step span{color:var(--amber);font-size:inherit}#labels .step.nos span{color:#d3bdff}#labels .step.nos i{background:#6a2be0}#labels .step.hid span,#labels .step.off span{color:var(--dim)}#labels .step em{font-style:normal;font-size:12px;color:var(--amber)}#labels .step.bad span,#labels .step.bad em{color:var(--red)}#labels .step.na em{color:var(--dim)}
+#labels .step:hover{background:rgba(160,120,255,.16)}#labels .step[aria-pressed=true]{background:rgba(150,105,255,.34)}
+#labels [aria-pressed=true] b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+aside{position:fixed;right:28px;top:24px;bottom:24px;width:372px;display:flex;flex-direction:column;gap:16px;pointer-events:none;transform-origin:100% 50%;transform:perspective(1300px) rotateX(var(--rx,0deg)) rotateY(var(--ry,-7deg))}
+.glass{position:relative;border-radius:22px;background:linear-gradient(155deg,rgba(214,196,255,.17),rgba(120,92,190,.07) 42%,rgba(190,160,255,.11));backdrop-filter:blur(20px) saturate(1.5) brightness(.72);box-shadow:0 24px 60px rgba(6,2,20,.45),inset 0 0 28px rgba(200,175,255,.07)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:linear-gradient(140deg,rgba(255,255,255,.85),rgba(255,255,255,.14) 28%,rgba(183,148,255,.12) 62%,rgba(205,180,255,.6));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.win{pointer-events:auto;min-height:0}.win>div{max-height:100%;overflow:auto;padding:24px;scrollbar-width:thin;scrollbar-color:rgba(200,180,255,.35) transparent}
+#w1{flex:0 1 auto;display:flex}#w1>div{flex:1}#w2{flex:none}#w2>div{padding:16px 20px}
+.in{animation:in .6s cubic-bezier(.16,1,.3,1) both}#w2.in{animation-delay:.09s}@keyframes in{from{opacity:0;transform:translateX(26px) scale(.965)}}
+#tie{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .4s}#tie path{fill:none;stroke:rgba(222,205,255,.6);stroke-width:1}#tie circle{fill:#fff}
+@media(prefers-reduced-motion:reduce){.in{animation:none}}
+aside h2{font-size:19px;font-weight:600;line-height:1.4}
+.mn{display:none}#main>p{color:var(--dim);margin:4px 0 18px}
+.rule{display:grid;grid-template-columns:84px 1fr;gap:2px 12px;padding:11px 0;border-top:1px solid var(--line)}
+.rule i{word-break:auto-phrase;font-style:normal;font-size:13px;color:var(--dim)} .rule.ok i{color:var(--amber)} .rule.bad i{color:var(--red)}
+.rule div div{color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+pre{font:13px/1.6 Consolas,"Cascadia Mono",monospace;color:#c3c7ce;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{position:fixed;left:32px;right:440px;bottom:24px;color:var(--dim);font-size:13px;display:flex;justify-content:space-between;gap:24px;align-items:flex-end;pointer-events:none}
+footer button{pointer-events:auto;color:var(--ink);white-space:nowrap;padding:4px 0;border-bottom:1px solid var(--line)}
+
+.tag.glass{position:fixed;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .2s;padding:7px 15px;border-radius:14px;white-space:nowrap;line-height:1.45}
+.tag b{display:block;font-weight:500;font-size:14px}.tag span{font-size:13px;color:var(--dim)}
+.nb button{display:flex;justify-content:space-between;gap:12px;width:100%;padding:4px 0;text-align:left}.nb button:hover span{text-decoration:underline;text-underline-offset:4px}.nb em{font-style:normal;color:var(--dim);font-size:13px;white-space:nowrap}
+.seg2,.url,.role{opacity:0}
+.seg2,.url{position:fixed;left:0;top:0;text-align:center;white-space:nowrap;pointer-events:none;transition:opacity .4s;line-height:1.4}
+.seg2 b{font-weight:500;font-size:14px;color:var(--amber)}.seg2.nos b{display:inline-block;color:#fff;background:rgba(112,48,236,.82);border-radius:99px;padding:2px 12px;margin-bottom:2px}.seg2 span{display:block;font-size:13px;color:var(--dim)}
+.url{font-size:13px;color:var(--nos)}
+.role{position:fixed;left:0;top:0;text-align:center;white-space:nowrap;pointer-events:none;transition:opacity .4s;line-height:1.4}.role b{font-size:17px!important;font-weight:700!important}
+.url.mid{color:var(--dim);text-align:center;line-height:1.35}
+.lk{margin-top:4px;font-size:13px;border-bottom:1px solid var(--line)}.nb span{white-space:nowrap}.nb [aria-pressed=true] span{color:var(--nos)}
+#err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:40px}
+@media(max-width:1240px){#labels small{display:none}}
+@media(max-width:900px){
+ header{right:20px;left:20px;top:16px} .seg button{padding:3px 10px} h1{margin-right:0}
+ aside{left:12px;right:12px;width:auto;top:auto;bottom:12px;height:30vh;display:block;overflow:auto;transform:none;pointer-events:auto;border-radius:22px;scrollbar-width:none} #w1,#w2{display:block;margin-bottom:10px}.win>div{padding:18px}#tie{display:none}
+ #note{display:none}#main>.mn{display:block;margin:12px 0 0;font-size:13px}footer{left:20px;right:20px;justify-content:flex-end;bottom:calc(30vh + 18px)} #labels b{font-size:14px} #labels small{display:none} #labels button{padding:4px 2px} #zap{margin-top:0;gap:8px}#zap small,#zap q{display:none}#zap strong{margin:0 4px;padding:3px 10px}.av{width:28px;height:28px}
+}
+@media(max-width:560px){header{gap:8px}h1{flex-basis:100%}footer{line-height:1.45}#labels .step{font-size:13px;gap:3px;padding-right:4px}#view{order:1}header .seg:has(#lang){order:2}#opts{order:3}#zap{order:4}#labels button>b{font-size:12px;letter-spacing:-.02em;line-height:1.25}#labels .step{line-height:17px!important}#labels .step i{line-height:15px;min-width:15px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="labels"></div>
+<header>
+  <h1>Zap Flow Visualizer</h1>
+  <div class="seg glass" id="view" role="group"><button data-v="flow"></button><button data-v="topo"></button></div>
+  <div class="seg glass" id="opts" role="group"></div>
+  <div class="seg glass"><select id="lang" aria-label="Language"></select></div>
+  <div id="zap"><i class="av" data-t="フ"></i><span><b data-t="架空のフクロウ"></b><small data-t="npub1…架空…m4xq"></small></span><strong><svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true"><path d="M8 0 0 10h5L4 18l8-11H7z" fill="currentColor"/></svg>21 sats</strong><i class="av" id="av"></i><span><b data-t="架空のダチョウ"></b><small data-t="npub1…架空…7hzd"></small></span><q>GM Nostr!</q></div>
+</header>
+<svg id="tie" aria-hidden="true"><path/><circle r="3"/></svg>
+<aside id="panel" aria-live="polite"><div class="glass win" id="w1"><div id="main"></div></div><div class="glass win" id="w2"><div><pre id="raw"></pre></div></div></aside>
+<footer><div id="note"></div><button id="replay">もう一度流す</button></footer>
+<div id="err" data-t="3Dを表示できませんでした。インターネット接続と、WebGL が使えるかを確かめてください。"></div>
+<script type="module">
+const $=s=>document.querySelector(s);
+/* ---- 言語 ---- 言語を足すときは LANG に1つ加える。訳が無い語は日本語のまま出る */
+const LANG={
+ ja:{name:'日本語',t:{}},
+ en:{name:'English',t:{
+  '架空':'demo','フロー':'Flow','トポロジ':'Topology','画面':'View','表示の切り替え':'Display','フ':'O','架空のフクロウ':'Demo Owl','架空のダチョウ':'Demo Ostrich','投稿':'Note','今日もリレーは元気です':'Relays are humming today',
+  '送金者のアプリ':'Sender’s app','中継ノード':'Routing nodes','送金者のウォレット':'Sender’s wallet','受取人のウォレットサービス':'Recipient’s wallet service','Nostr リレー':'Nostr relays','Zap を表示するアプリ':'App showing the zap',
+  'Zap を送る人の Nostr クライアント':'Nostr client of the person zapping','経路の途中で支払いを渡す':'Pass the payment along the route','インボイスを支払う':'Pays the invoice','Zap Receipt に署名する':'Signs the zap receipt','イベントを保存・配信する':'Store and deliver events','Zap Receipt を検証する':'Verifies the zap receipt',
+  '送金者が使う Nostr クライアント。送金者の秘密鍵で署名した Zap Request（kind:9734）をウォレットサービスに送り、BOLT11 インボイスを受け取る。支払いは送金者のウォレットに任せる。':'The Nostr client the sender uses. It sends a zap request (kind:9734), signed with the sender’s private key, to the wallet service and receives a BOLT11 invoice. The sender’s wallet makes the payment.',
+  'インボイスを支払うウォレット。送金者のアプリに組み込まれていることも、別のアプリやサービスのこともある。':'The wallet that pays the invoice. It may be built into the sender’s app, or be a separate app or service.',
+  '送金者のノードと支払い先のノードの間で、支払いを次へ渡す Lightning ノード。どちらの側にも属さない第三者で、0台のことも、何台も続くこともある。送金者と受取人が同じサービスを使うと、ここを通らないこともある。':'Lightning nodes that forward the payment between the sender’s node and the payee node. They are third parties on neither side; there may be none, or several in a row. If sender and recipient use the same service, this may be skipped.',
+  '受取人の Lightning ウォレットを運営するサービス。LNURL-pay の問い合わせに答え、インボイスを発行する。入金を確認すると、nostrPubkey に対応する秘密鍵で Zap Receipt（kind:9735）に署名し、リレーに公開する。':'The service that runs the recipient’s Lightning wallet. It answers LNURL-pay queries and issues the invoice. Once paid, it signs the zap receipt (kind:9735) with the private key for nostrPubkey and publishes it to relays.',
+  'イベントを保存・配信する WebSocket サーバー。Zap Receipt（kind:9735）を公開するのはウォレットサービス。':'WebSocket servers that store and deliver events. The zap receipt (kind:9735) is published by the wallet service.',
+  'Zap Receipt を受け取って検証し、表示する誰かの Nostr クライアント。送金者、受取人、第三者のだれでもよい。':'Anyone’s Nostr client that receives, verifies and shows the zap receipt: the sender’s, the recipient’s or a third party’s.',
+  '受取人のプロフィールを取得':'Fetch the recipient’s profile','LNURL-pay で問い合わせ':'LNURL-pay query','問い合わせへの応答':'LNURL-pay response','Zap Request を callback に送る':'Send zap request to callback','BOLT11 インボイスを発行して返す':'Return the BOLT11 invoice','インボイスを渡す':'Hand over the invoice','支払いの結果を返す':'Return the payment result','結果':'Result','インボイス':'Invoice','送金者のアプリが、送金者のウォレットにインボイスを渡して支払いを頼む。公開情報からは確認できない。':'The sender’s app hands the invoice to the sender’s wallet to pay. Not visible from public data.','送金者のウォレットが、支払いが済んだことと preimage をアプリに伝える。公開情報からは確認できない。':'The sender’s wallet tells the app that the payment is done, with the preimage. Not visible from public data.','HTLC を送る':'Send HTLC','HTLC を次へ渡す':'Forward HTLC','preimage を返す':'Return preimage','preimage が戻る':'Preimage comes back','Zap Receipt をリレーに公開':'Publish zap receipt','Zap Receipt を検証':'Verify zap receipt','応答':'Response','検証':'Verify',
+  '受取人のプロフィール（kind:0）を読み、支払い先の Lightning Address（lud16）か LNURL（lud06）を取り出す。':'Reads the recipient’s profile (kind:0) and takes the payee’s Lightning Address (lud16) or LNURL (lud06).',
+  'Lightning Address を URL に変換し、HTTPS で問い合わせる。':'Turns the Lightning Address into a URL and queries it over HTTPS.',
+  'Zap に対応しているか、送れる金額の範囲、callback、Zap Receipt に署名する公開鍵（nostrPubkey）を返す。':'Returns whether zaps are supported, the amount range, the callback, and the public key that will sign the zap receipt (nostrPubkey).',
+  '送金者の秘密鍵で署名した Zap Request を、金額と一緒に callback へ HTTPS で送る。リレーには公開しない。':'Sends the zap request, signed with the sender’s private key, and the amount to the callback over HTTPS. It is not published to relays.',
+  'Zap Request を検証してから、インボイスを発行して返す。description_hash には、受け取った Zap Request の文字列の SHA-256 が入る。':'Validates the zap request, then issues and returns the invoice. Its description_hash is the SHA-256 of the zap request string as received.',
+  '送金者のノードが、チャネルの相手の中継ノードに HTLC を送る。公開情報からは確認できない。':'The sender’s node sends an HTLC to the routing node at the other end of its channel. Not visible from public data.',
+  '中継ノードが手数料を引き、次のノードに新しい HTLC を送る。公開情報からは確認できない。':'The routing node keeps its fee and sends a new HTLC to the next node. Not visible from public data.',
+  '支払い先のノードが preimage を示し、HTLC の金額を受け取る。公開情報からは確認できない。':'The payee node reveals the preimage and collects the HTLC amount. Not visible from public data.',
+  'preimage が送金者のノードまで戻ると、支払いが終わる。公開情報からは確認できない。':'The payment is complete once the preimage is back at the sender’s node. Not visible from public data.',
+  '入金を確認したウォレットサービスが Zap Receipt に署名し、Zap Request の relays タグにあるリレーへ公開する。':'Once paid, the wallet service signs the zap receipt and publishes it to the relays in the zap request’s relays tag.',
+  'リレーから Zap Receipt を受け取り、表示する前に検証する。':'Receives the zap receipt from a relay and verifies it before showing it.',
+  'インボイスの金額の違反が見つかったので、支払いの前で止めた。':'Stopped before payment because the invoice amount did not match.','経路候補をトポロジで見る':'See candidate routes in Topology','送る':'Sends','受け取る':'Receives','署名した公開鍵':'Signing public key','nostrPubkey と一致':'Matches nostrPubkey','問い合わせへの応答が無いので確かめられない':'Cannot be checked without the LNURL-pay response',
+  '破線は、公開情報から確認できないやり取りです。Zap Receipt は支払いの証明ではありません。ウォレットサービスを信頼することが前提です。画面の値はすべて架空です。':'Dashed lines are exchanges that public data cannot confirm. A zap receipt is not proof of payment; it relies on trusting the wallet service. All values shown are made up.',
+  '3Dを表示できませんでした。インターネット接続と、WebGL が使えるかを確かめてください。':'The 3D view could not start. Check your internet connection and that WebGL is available.',
+  '● 合格':'● Pass','× 違反':'× Fail','◌ 判定不能':'◌ Unknown','△ 注意':'△ Warning','– 未到達':'– Not reached',
+  'すべて合格':'All pass','金額の違反':'Amount mismatch','判定不能':'Unknown',
+  '署名と ID':'Signature and ID','再計算した値と一致':'Match the recomputed values','p タグ':'p tag','ちょうど1つ':'Exactly one','21,000 msat（21 sat）':'21,000 msat (21 sats)',
+  'Zap Receipt に署名した公開鍵と一致':'Matches the key that signed the zap receipt','金額の範囲':'Amount range','1 〜 100,000 sat の中':'Within 1 – 100,000 sats',
+  'インボイスの金額':'Invoice amount','21,000 msat。amount と一致':'21,000 msat, matches amount','Zap Request の SHA-256 と一致':'Matches the SHA-256 of the zap request','Zap Receipt の preimage が payment_hash と一致':'The zap receipt’s preimage matches payment_hash','期限':'Expiry','インボイスの発行から 4 秒後（自己申告の時刻）':'4 s after the invoice was issued (self-reported)',
+  'あった':'Found','無かった。届かなかったとは限らない':'Not found. It may still have been delivered',
+  '期待 21,000 msat　実際 210,000 msat。NIP-57 付録 F の MUST に反する':'Expected 21,000 msat, got 210,000 msat. Breaks a MUST in NIP-57 Appendix F','先にインボイスの金額の違反を確かめる':'Resolve the invoice amount first',
+  '通信失敗、または CORS の不許可':'Network failure, or blocked by CORS','Zap Receipt に署名した公開鍵と比べられない':'Cannot be compared with the key that signed the zap receipt','応答の JSON を貼り付けると、\nここから検証を続けられます。':'Paste the response JSON to\ncontinue checking from here.',
+  'もう一度流す':'Replay','全体を表示':'Show all','公開情報から描いた接続の候補です。実際の送金経路ではありません。':'Possible connections drawn from public data. Not the actual payment route.',
+  '経路候補だけ':'Routes only','周辺も表示':'Neighborhood','周辺（Radial）':'Radial','送金者のノード':'Sender’s node','支払い先のノード':'Payee node','指定したノード':'Node you chose','不明':'Unknown','インボイスの支払い先':'Invoice payee',
+  '経路候補':'Candidate routes','公開情報から計算した候補。実際に通った経路ではない':'Computed from public data. Not the route actually taken','架空のノード':'Demo node','利用者が指定したもの。Zap Receipt からは分からない':'Chosen by you. A zap receipt does not reveal it','Zap Receipt からは分からない。指定すると経路候補を計算できる':'A zap receipt does not reveal it. Choose one to compute routes','不明のときの表示を見る':'See it with no sender’s node','送金者のノードを指定する':'Choose the sender’s node',
+  'インボイスを発行したノード':'Node that issued the invoice','ウォレットサービスのノードであることが多い':'Often the wallet service’s node','候補':'Routes','候補 {0}':'Route {0}','中継 {0}　約 {1} sat':'Via {0}, ~{1} sats','中継 {0}・経路ヒント　約 {1} sat':'Via {0}, hint, ~{1} sats',
+  '線の意味':'Legend','白い線: 公開チャネル':'White line: public channel','白い線: 公開チャネル。太いほど容量が大きい':'White line: public channel, thicker means larger','明るい破線: 経路ヒント':'Bright dashes: route hint','放電: 経路候補の目印。送金ではない':'Lightning: marks a route, not a payment','放電: 選んだノードの目印。送金ではない':'Lightning: marks the selection, not a payment',
+  '送金者のノードは不明':'Sender’s node unknown','中継ノード {0}':'Routing node {0}','架空ノード {0}':'Demo node {0}','経路ヒント':'Route hint','チャネル {0} 本先':'Channels away: {0}','容量は不明':'Capacity unknown',
+  '利用者が指定したノード（架空）':'Node you chose (demo)','Zap Receipt からは分からない':'A zap receipt does not reveal it','経路ヒントの中継ノード':'Routing node from a route hint','支払い先のノードから、チャネル {0} 本先のノード':'Channels from the payee node: {0}',
+  '公開鍵':'Public key','つながり':'Peers','{0} ノード（表示中）':'{0} nodes shown','容量':'Capacity','不明（非公開チャネル）':'Unknown (private channel)','手数料の目安':'Fee estimate','インボイスに記載（架空）':'Stated in the invoice (demo)','基本 1 sat ＋ {0} ppm':'1 sat base + {0} ppm','取得元':'Data source','架空のデータ':'Made-up data','つながる先':'Connected to','ほか {0} ノード':'{0} more nodes'}}};
+let lang='ja';try{lang=localStorage.getItem('lang')}catch{}
+if(!LANG[lang])lang=navigator.languages.map(l=>l.slice(0,2)).find(l=>LANG[l])||'en';
+const tr=(s,...a)=>{const m=LANG[lang].t;return(m[s]??(m['架空']?s.replaceAll('架空',m['架空']):s)).replace(/\{(\d)\}/g,(_,i)=>a[i])};
+let onLang=()=>{};
+const applyLang=()=>{document.documentElement.lang=lang;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=tr(e.dataset.t));$('#view').setAttribute('aria-label',tr('画面'));$('#opts').setAttribute('aria-label',tr('表示の切り替え'));$('#view').children[0].textContent=tr('フロー');$('#view').children[1].textContent=tr('トポロジ')};
+$('#lang').innerHTML=Object.entries(LANG).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');$('#lang').value=lang;
+$('#lang').onchange=e=>{lang=e.target.value;try{localStorage.setItem('lang',lang)}catch{}applyLang();onLang()};applyLang();
+let THREE,OrbitControls,EffectComposer,RenderPass,UnrealBloomPass,OutputPass,RoundedBoxGeometry;
+try{
+  THREE=await import('three');
+  ({OrbitControls}=await import('three/addons/controls/OrbitControls.js'));
+  ({EffectComposer}=await import('three/addons/postprocessing/EffectComposer.js'));
+  ({RenderPass}=await import('three/addons/postprocessing/RenderPass.js'));
+  ({UnrealBloomPass}=await import('three/addons/postprocessing/UnrealBloomPass.js'));
+  ({OutputPass}=await import('three/addons/postprocessing/OutputPass.js'));
+  ({RoundedBoxGeometry}=await import('three/addons/geometries/RoundedBoxGeometry.js'));
+}catch(e){$('#err').style.display='grid';throw e}
+
+/* ---- 表示する内容（すべて架空） ---- */
+const OK='ok',BAD='bad',NA='na',WARN='warn';
+const WORD={ok:'● 合格',bad:'× 違反',na:'◌ 判定不能',warn:'△ 注意',off:'– 未到達'};
+const names=['送金者のアプリ','送金者のウォレット','中継ノード','受取人のウォレットサービス','Nostr リレー','Zap を表示するアプリ'],role=['Zap を送る人の Nostr クライアント','インボイスを支払う','経路の途中で支払いを渡す','Zap Receipt に署名する','イベントを保存・配信する','Zap Receipt を検証する'];
+const ROLE=['送金者が使う Nostr クライアント。送金者の秘密鍵で署名した Zap Request（kind:9734）をウォレットサービスに送り、BOLT11 インボイスを受け取る。支払いは送金者のウォレットに任せる。','インボイスを支払うウォレット。送金者のアプリに組み込まれていることも、別のアプリやサービスのこともある。','送金者のノードと支払い先のノードの間で、支払いを次へ渡す Lightning ノード。どちらの側にも属さない第三者で、0台のことも、何台も続くこともある。送金者と受取人が同じサービスを使うと、ここを通らないこともある。','受取人の Lightning ウォレットを運営するサービス。LNURL-pay の問い合わせに答え、インボイスを発行する。入金を確認すると、nostrPubkey に対応する秘密鍵で Zap Receipt（kind:9735）に署名し、リレーに公開する。','イベントを保存・配信する WebSocket サーバー。Zap Receipt（kind:9735）を公開するのはウォレットサービス。','Zap Receipt を受け取って検証し、表示する誰かの Nostr クライアント。送金者、受取人、第三者のだれでもよい。'];
+const base=()=>[
+ {s:OK,r:[[OK,'署名と ID','再計算した値と一致'],[OK,'p タグ','ちょうど1つ'],[OK,'amount','21,000 msat（21 sat）']],
+  j:'{\n  "id": "5b1e…架空…90cd",\n  "pubkey": "c7d2…架空…1f6b",\n  "kind": 9734,\n  "content": "Zap!",\n  "tags": [\n    ["amount", "21000"],\n    ["p", "a1b2…架空…c3d4"],\n    ["relays", "wss://relay-1.example", …]\n  ],\n  "sig": "3e8a…架空…b107"\n}'},
+ {s:OK,r:[[OK,'allowsNostr','true'],[OK,'nostrPubkey','Zap Receipt に署名した公開鍵と一致'],[OK,'金額の範囲','1 〜 100,000 sat の中']],
+  j:'{\n  "tag": "payRequest",\n  "callback": "https://wallet.example/…",\n  "allowsNostr": true,\n  "nostrPubkey": "e5f6…架空…0718",\n  "minSendable": 1000,\n  "maxSendable": 100000000\n}'},
+ {s:OK,r:[[OK,'インボイスの金額','21,000 msat。amount と一致'],[OK,'description_hash','Zap Request の SHA-256 と一致'],[OK,'preimage','Zap Receipt の preimage が payment_hash と一致'],[OK,'期限','インボイスの発行から 4 秒後（自己申告の時刻）']],
+  j:'lnbc210n1…架空…\n\namount        21000 msat\npayment_hash  7c9e…架空…41aa\nexpiry        3600 s\nroute hints   2'},
+ {s:OK,r:[[OK,'wss://relay-1.example','あった'],[OK,'wss://relay-2.example','あった'],[OK,'wss://relay-3.example','あった'],[NA,'wss://relay-4.example','無かった。届かなかったとは限らない'],[OK,'wss://relay-5.example','あった']],
+  j:'["REQ", "zap-receipt", {\n  "ids": ["9f0a…架空…22be"]\n}]'}];
+// 手順。a から b へ送る。k: nos=Nostr のイベント、ln=LNURL-pay とインボイス、hid=公開情報から確認できない
+const STEPS=[
+ {a:4,b:0,k:'nos',t:'受取人のプロフィールを取得',m:'kind:0',c:['kind:0','NIP-01'],p:'受取人のプロフィール（kind:0）を読み、支払い先の Lightning Address（lud16）か LNURL（lud06）を取り出す。',j:'{\n  "kind": 0,\n  "pubkey": "a1b2…架空…c3d4",\n  "content": "{\\"lud16\\":\\"ostrich@wallet.example\\"}"\n}'},
+ {a:0,b:3,k:'ln',t:'LNURL-pay で問い合わせ',m:'GET',c:['LUD-16','LUD-06'],p:'Lightning Address を URL に変換し、HTTPS で問い合わせる。',j:'GET https://wallet.example\n  /.well-known/lnurlp/ostrich'},
+ {a:3,b:0,k:'ln',t:'問い合わせへの応答',m:'応答',c:['LUD-06','NIP-57'],p:'Zap に対応しているか、送れる金額の範囲、callback、Zap Receipt に署名する公開鍵（nostrPubkey）を返す。',d:[1]},
+ {a:0,b:3,k:'nos',t:'Zap Request を callback に送る',m:'9734',c:['kind:9734','NIP-57'],p:'送金者の秘密鍵で署名した Zap Request を、金額と一緒に callback へ HTTPS で送る。リレーには公開しない。',d:[0]},
+ {a:3,b:0,k:'ln',t:'BOLT11 インボイスを発行して返す',m:'BOLT11',c:['BOLT11','NIP-57'],p:'Zap Request を検証してから、インボイスを発行して返す。description_hash には、受け取った Zap Request の文字列の SHA-256 が入る。',d:[2,0,2]},
+ {a:0,b:1,k:'hid',t:'インボイスを渡す',m:'インボイス',p:'送金者のアプリが、送金者のウォレットにインボイスを渡して支払いを頼む。公開情報からは確認できない。'},
+ {a:1,b:2,k:'hid',t:'HTLC を送る',m:'HTLC',p:'送金者のノードが、チャネルの相手の中継ノードに HTLC を送る。公開情報からは確認できない。',topo:1},
+ {a:2,b:3,k:'hid',t:'HTLC を次へ渡す',m:'HTLC',p:'中継ノードが手数料を引き、次のノードに新しい HTLC を送る。公開情報からは確認できない。',topo:1},
+ {a:3,b:2,k:'hid',t:'preimage を返す',m:'preimage',p:'支払い先のノードが preimage を示し、HTLC の金額を受け取る。公開情報からは確認できない。',topo:1},
+ {a:2,b:1,k:'hid',t:'preimage が戻る',m:'preimage',p:'preimage が送金者のノードまで戻ると、支払いが終わる。公開情報からは確認できない。',topo:1},
+ {a:1,b:0,k:'hid',t:'支払いの結果を返す',m:'結果',p:'送金者のウォレットが、支払いが済んだことと preimage をアプリに伝える。公開情報からは確認できない。'},
+ {a:3,b:4,k:'nos',t:'Zap Receipt をリレーに公開',m:'9735',c:['kind:9735','NIP-57'],p:'入金を確認したウォレットサービスが Zap Receipt に署名し、Zap Request の relays タグにあるリレーへ公開する。',d:[3]},
+ {a:4,b:5,k:'nos',t:'Zap Receipt を検証',m:'検証',c:['kind:9735','NIP-57'],p:'リレーから Zap Receipt を受け取り、表示する前に検証する。',d:[2,2,4],iss:1,j:'{\n  "id": "9f0a…架空…22be",\n  "pubkey": "e5f6…架空…0718",\n  "kind": 9735,\n  "tags": [\n    ["p", "a1b2…架空…c3d4"],\n    ["bolt11", "lnbc210n1…架空…"],\n    ["description", "{Zap Request}"],\n    ["preimage", "44d0…架空…ab12"]\n  ],\n  "sig": "77c1…架空…5e0f"\n}'}];
+const scen={
+ pass:{n:'すべて合格',d:base(),stop:null,sel:12},
+ bad:{n:'金額の違反',d:(()=>{const b=base();b[2].s=BAD;b[2].r[0]=[BAD,'インボイスの金額','期待 21,000 msat　実際 210,000 msat。NIP-57 付録 F の MUST に反する'];b[2].j=b[2].j.replace('lnbc210n1','lnbc2100n1').replace('21000 msat','210000 msat');b[3].s='off';b[3].r=b[3].r.map(r=>[NA,r[1],'先にインボイスの金額の違反を確かめる']);return b})(),stop:4,sel:4},
+ unk:{n:'判定不能',d:(()=>{const b=base();b[1].s=NA;b[1].r=[[NA,'応答','通信失敗、または CORS の不許可'],[NA,'nostrPubkey','Zap Receipt に署名した公開鍵と比べられない']];b[1].j='応答の JSON を貼り付けると、\nここから検証を続けられます。';return b})(),stop:null,sel:2}};
+let cur='pass',mode='flow',sel=12,layout='route',picked=0,srcKnown=true,pathSel=-1;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- 描画の土台 ---- */
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'})}catch(e){$('#err').style.display='grid';throw e}
+document.body.prepend(renderer.domElement);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.1,300);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),AMB=new THREE.Color(1,.86,.68),RED=new THREE.Color(1,.1,.06),WHT=new THREE.Color(.62,.72,.85),NOS=new THREE.Color(.5,.2,1),stageCol=[NOS,AMB,WHT.clone().multiplyScalar(.55),AMB,NOS,NOS];
+
+// 撮影用の照明を模した環境（細長い光源を数本）
+{const s=new THREE.Scene();const add=(w,h,p,k,v)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:v?new THREE.Color(k*.5,k*.22,k):new THREE.Color(k,k,k*1.06),side:2}));m.position.copy(p);m.lookAt(0,0,0);s.add(m)};
+ s.background=new THREE.Color(.012,.013,.016);
+ add(1.1,14,V(-9,2,5),9);add(.5,14,V(9,1,6),11);add(14,.8,V(0,9,1),8);add(9,3,V(2,5,-10),1.6);add(.3,10,V(3,0,11),5);add(12,.4,V(0,-8,4),1.6);add(3,12,V(-10,0,-4),5,1);add(8,2,V(4,-7,-6),4,1);
+ const p=new THREE.PMREMGenerator(renderer);scene.environment=p.fromScene(s,.015).texture;}
+// 背景: 帯が出ないよう細かな揺らぎを足した、ごく弱い濃淡
+const bgU={res:{value:new THREE.Vector2(1,1)},c:{value:new THREE.Vector2(.36,.5)}};scene.add(new THREE.Mesh(new THREE.SphereGeometry(140,32,16),new THREE.ShaderMaterial({side:1,uniforms:bgU,depthWrite:false,
+ vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec2 res,c;varying vec3 p;float h(vec2 c){return fract(sin(dot(c,vec2(12.98,78.23)))*43758.5);}void main(){vec2 q=(gl_FragCoord.xy/res-c)*vec2(1.25,1.5);float g=exp(-dot(q,q)*6.);float u=smoothstep(-.9,.6,p.y);vec3 k=mix(vec3(.0042,.0032,.0075),vec3(.0125,.0095,.021),u)+vec3(.066,.038,.128)*g;gl_FragColor=vec4(k+(h(gl_FragCoord.xy)-.5)*.0016,1.);}'})));
+
+// 背景: 淡いダチョウのシルエット。Zap Receipt がリレーに届くと、わずかに明るくなる
+const bird=(()=>{const S=1024,cv=document.createElement('canvas');cv.width=cv.height=S;const c=cv.getContext('2d'),p=new Path2D();
+ p.moveTo(602,470);p.bezierCurveTo(604,560,530,612,436,608);p.bezierCurveTo(350,606,282,580,232,520);p.bezierCurveTo(206,498,176,486,140,486);p.bezierCurveTo(160,470,176,462,192,458);p.bezierCurveTo(168,446,146,440,118,442);p.bezierCurveTo(144,422,172,414,204,416);p.bezierCurveTo(186,402,168,394,146,390);p.bezierCurveTo(196,368,240,374,282,372);
+ p.bezierCurveTo(350,332,450,326,520,366);p.bezierCurveTo(566,348,580,286,568,226);p.bezierCurveTo(558,168,572,118,614,104);p.bezierCurveTo(642,95,664,106,676,122);p.bezierCurveTo(702,128,726,138,740,149);p.bezierCurveTo(716,157,692,159,668,156);p.bezierCurveTo(636,162,612,176,610,212);p.bezierCurveTo(608,288,642,378,602,470);p.closePath();
+ c.fillStyle='#fff';c.fill(p);const leg=a=>{const l=new Path2D();l.moveTo(...a[0]);for(let i=1;i<a.length;i++)l.quadraticCurveTo(...a[i]);l.closePath();c.fill(l)};
+ leg([[372,580],[376,690,392,752],[388,840,372,926],[362,940,352,946],[392,952,440,944],[424,926,394,922],[408,840,414,750],[424,690,470,580]]);
+ leg([[462,575],[520,660,548,724],[520,800,478,872],[468,884,458,892],[498,906,542,898],[528,878,500,872],[546,800,572,722],[566,660,556,540]]);
+ const g=c.createLinearGradient(0,90,0,950);g.addColorStop(0,'rgba(112,90,166,.9)');g.addColorStop(.45,'rgba(96,74,150,.75)');g.addColorStop(1,'rgba(78,58,128,.06)');
+ c.globalCompositeOperation='source-in';c.fillStyle=g;c.fillRect(0,0,S,S);c.globalCompositeOperation='source-over';c.save();c.clip(p);c.strokeStyle='rgba(214,190,255,.55)';c.lineWidth=5;c.filter='blur(3px)';const e=c.createLinearGradient(700,90,200,800);e.addColorStop(0,'rgba(186,168,226,.6)');e.addColorStop(.6,'rgba(150,130,195,.15)');e.addColorStop(1,'rgba(190,150,255,0)');c.strokeStyle=e;c.stroke(p);c.restore();
+ const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false,fog:false}));m.renderOrder=-5;m.frustumCulled=false;scene.add(m);return m})();
+
+const metal=new THREE.MeshStandardMaterial({color:0x8d9197,metalness:1,roughness:.2,envMapIntensity:1.7});
+const dark=new THREE.MeshStandardMaterial({color:0x2a2c30,metalness:1,roughness:.34});scene.environmentIntensity=1.25;
+const glass=new THREE.MeshPhysicalMaterial({color:0xf3f6fa,metalness:0,roughness:.05,transmission:1,thickness:.7,ior:1.48,attenuationColor:new THREE.Color(.55,.66,.74),attenuationDistance:3.2,specularIntensity:1,envMapIntensity:1.9});
+const POS=[-6.3,-3.78,-1.26,1.26,3.78,6.3].map(x=>V(x,4,0)),MID=V(0,4,0),BASE=.6;
+const stages=POS.map(p=>{const g=new THREE.Group();g.position.copy(p);g.scale.setScalar(BASE);scene.add(g);return g});
+const accent=stages.map(()=>new THREE.MeshBasicMaterial({color:0x08090a,toneMapped:true}));
+const mesh=(g,geo,mat,p,r)=>{const m=new THREE.Mesh(geo,mat);if(p)m.position.copy(p);if(r)m.rotation.set(...r);g.add(m);return m};
+
+// 送金者のアプリと、Zap を表示するアプリ: スマートフォン
+let rim;
+{
+ const rr=(w,h,r)=>{const s=new THREE.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.absarc(x+w-r,y+r,r,-Math.PI/2,0);s.lineTo(x+w,y+h-r);s.absarc(x+w-r,y+h-r,r,0,Math.PI/2);s.lineTo(x+r,y+h);s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI);s.lineTo(x,y+r);s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5);return s};
+ rim=(w,h,r,t,d,b)=>{const s=rr(w,h,r);s.holes.push(rr(w-t*2,h-t*2,r-t));const e=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:!!b,bevelSize:b,bevelThickness:b,bevelSegments:3,curveSegments:20});e.translate(0,0,-d/2);return e};
+ const cv=document.createElement('canvas');cv.width=600;cv.height=1240;const c=cv.getContext('2d'),tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
+ const draw=()=>{const F=(w,s)=>c.font=`${w} ${s}px "Zen Kaku Gothic New","Yu Gothic UI",sans-serif`,L=(y,w,a=.16)=>{c.fillStyle=`rgba(255,255,255,${a})`;c.beginPath();c.roundRect(60,y,w,16,8);c.fill()};
+  c.clearRect(0,0,600,1240);c.fillStyle='#fff';F(700,44);c.fillText(tr('投稿'),60,150);
+  // アイコン: ダチョウ（Nostr でおなじみの鳥）
+  const g=c.createLinearGradient(60,210,200,350);g.addColorStop(0,'#a66bff');g.addColorStop(1,'#5b21c9');c.fillStyle=g;c.beginPath();c.arc(130,280,70,0,7);c.fill();c.save();c.clip();
+  c.strokeStyle=c.fillStyle='#fff';c.lineCap='round';c.lineWidth=17;c.beginPath();c.moveTo(112,362);c.bezierCurveTo(98,322,146,306,130,258);c.stroke();
+  c.beginPath();c.ellipse(134,246,25,20,-.1,0,7);c.fill();c.beginPath();c.moveTo(152,236);c.lineTo(189,250);c.lineTo(152,259);c.fill();
+  c.lineWidth=5;for(const[x,y]of[[116,214],[128,209],[140,212]]){c.beginPath();c.moveTo(130,232);c.lineTo(x,y);c.stroke()}c.fillStyle='#4a1aa8';c.beginPath();c.arc(141,242,5.5,0,7);c.fill();c.restore();
+  c.fillStyle='#fff';F(700,38);c.fillText(tr('架空のダチョウ'),224,272);c.fillStyle='rgba(255,255,255,.62)';F(400,29);c.fillText(tr('npub1…架空'),224,318);
+  c.fillStyle='#fff';F(500,46);c.fillText('GM Nostr!',60,440);F(400,38);c.fillText(tr('今日もリレーは元気です'),60,506);
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=5;c.beginPath();c.roundRect(62,578,48,36,10);c.moveTo(74,614);c.lineTo(70,630);c.lineTo(90,614);c.stroke();
+  c.beginPath();c.moveTo(214,620);c.bezierCurveTo(176,594,188,566,214,586);c.bezierCurveTo(240,566,252,594,214,620);c.stroke();
+  c.fillStyle='rgba(166,107,255,.28)';c.beginPath();c.roundRect(310,552,230,92,46);c.fill();c.fillStyle='#fff';F(700,46);c.fillText('21',420,615);
+  c.fillStyle='rgba(255,255,255,.14)';c.fillRect(60,704,480,2);c.beginPath();c.arc(106,800,46,0,7);c.fill();c.fillStyle='rgba(255,255,255,.2)';c.beginPath();c.roundRect(176,776,190,18,9);c.roundRect(176,812,120,14,7);c.fill();L(888,460);L(926,400);L(964,300);c.fillStyle='rgba(255,255,255,.14)';c.fillRect(60,1050,480,2);tx.needsUpdate=true;
+  const a=document.createElement('canvas');a.width=a.height=144;a.getContext('2d').drawImage(cv,58,208,144,144,0,0,144,144);$('#av')?.replaceChildren(a)};
+ onLang=()=>{draw();segText();document.querySelectorAll('.tag').forEach(d=>delete d.dataset.i);ui()};
+ draw();document.fonts?.load('700 40px "Zen Kaku Gothic New"','投稿架空').then(draw).catch(()=>{});
+ const phone=(n,ry,tx)=>{const g=new THREE.Group();g.rotation.y=ry;stages[n].add(g);
+ mesh(g,new RoundedBoxGeometry(1.62,3.22,.16,6,.08),Object.assign(glass.clone(),{specularIntensity:.22}));
+ mesh(g,rim(1.86,3.46,.26,.07,.2,.012),metal);
+ const lit=new THREE.MeshBasicMaterial({transparent:true});lit.color=accent[n].color; // 透明扱いにして、ガラスへの二重写りを防ぐ
+ mesh(g,rim(1.5,3.1,.14,.012,.01,0),lit,V(0,0,.1));
+ mesh(g,new THREE.PlaneGeometry(1.46,3.02),new THREE.MeshBasicMaterial({map:tx,transparent:true,toneMapped:false,color:0xd8d4e2}),V(0,0,.101));
+ const z=new THREE.Shape();[[.1,.52],[-.3,-.08],[-.03,-.08],[-.1,-.52],[.3,.1],[.03,.1]].forEach((p,i)=>i?z.lineTo(p[0]*.17,p[1]*.17):z.moveTo(p[0]*.17,p[1]*.17));z.closePath();
+ mesh(g,new THREE.ExtrudeGeometry(z,{depth:.012,bevelEnabled:false}),lit,V(.17,.054,.105));
+ mesh(g,new RoundedBoxGeometry(.34,.05,.03,3,.014),dark,V(0,1.38,.1))};phone(0,.42,tx);phone(5,-.42,tx)}
+// 中継ノード: チャネルでつながった球。支払いが通ると芯が灯る
+{const g=stages[2],P=[V(-1,-.45,.1),V(0,.5,-.15),V(1,-.3,.15)];
+ P.forEach((p,i)=>{mesh(g,new THREE.SphereGeometry(.4,40,28),glass,p);mesh(g,new THREE.SphereGeometry(.05,24,16),accent[1],p);mesh(g,new THREE.TorusGeometry(.44,.016,12,80),metal,p,[1.2,.25,0]);
+  if(i){const a=P[i-1],o=mesh(g,new THREE.CylinderGeometry(.018,.018,a.distanceTo(p)-.84,8),metal);o.position.copy(a).add(p).multiplyScalar(.5);o.quaternion.setFromUnitVectors(V(0,1,0),p.clone().sub(a).normalize())}})}
+// 送金者のウォレットと、受取人のウォレットサービス: 留め具の付いた財布。カードが2枚のぞく。留め具の光が状態を示す
+for(const W of[1,3]){const g=stages[W],gem=new THREE.Group();g.add(gem);
+ const body=new THREE.MeshPhysicalMaterial({color:0x3a3d43,metalness:.35,roughness:.3,clearcoat:1,clearcoatRoughness:.12});
+ mesh(gem,new RoundedBoxGeometry(2.5,1.72,.5,8,.2),body);
+ for(const z of[.2,-.2])mesh(gem,rim(2.54,1.76,.24,.035,.03,.01),metal,V(0,0,z*1.22));
+ mesh(gem,rim(2.3,1.52,.15,.01,.008,0),accent[W],V(0,0,.262));
+ mesh(gem,new RoundedBoxGeometry(2.02,1.2,.035,4,.017),glass,V(-.08,.56,-.06),[0,0,.05]);
+ mesh(gem,rim(2.02,1.2,.12,.022,.03,.004),metal,V(-.08,.56,-.06),[0,0,.05]);
+ mesh(gem,new RoundedBoxGeometry(2.02,1.2,.035,4,.017),metal,V(.06,.4,.07),[0,0,-.03]);
+ mesh(gem,new RoundedBoxGeometry(1.02,.6,.14,6,.07),metal,V(.86,0,.29));
+ mesh(gem,new RoundedBoxGeometry(.96,.54,.15,6,.07),body,V(.86,0,.295));
+ mesh(gem,new THREE.TorusGeometry(.165,.026,14,48),metal,V(.64,0,.38));
+ const core=mesh(gem,new THREE.SphereGeometry(.12,32,20),accent[W],V(.64,0,.37));core.scale.z=.45;}
+// Nostr リレー: 電波塔。Zap Receipt があった塔だけ先端が灯り、電波の弧が出る
+const rodMat=[],waves=[];
+{const g=stages[4],bar=(a,b,w,m)=>{const o=mesh(g,new THREE.CylinderGeometry(w,w,a.distanceTo(b),8),m);o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize())};
+ for(let i=0;i<5;i++){const k=Math.abs(i-2),q=V((i-2)*.68,0,-k*.3),top=1.12-k*.12,low=-1.5;
+  const leg=(j,y)=>{const u=(y-low)/(top-low),w=.235*(1-u)+.03,a=j/3*Math.PI*2+.5;return V(q.x+Math.cos(a)*w,y,q.z+Math.sin(a)*w)};
+  for(let j=0;j<3;j++)bar(leg(j,low),leg(j,top),.017,metal);
+  const L=6;for(let s=0;s<L;s++){const y0=low+(top-low)*(1-Math.pow(1-s/L,1.25)),y1=low+(top-low)*(1-Math.pow(1-(s+1)/L,1.25));for(let j=0;j<3;j++){bar(leg(j,y0),leg(j+1,y0),.009,metal);bar(leg(j,y0),leg(j+1,y1),.009,metal)}}
+  mesh(g,new THREE.CylinderGeometry(.34,.36,.06,40),dark,V(q.x,low-.03,q.z));
+  bar(V(q.x,top,q.z),V(q.x,top+.3,q.z),.014,metal);
+  const mt=new THREE.MeshBasicMaterial({color:0x08090a}),tip=V(q.x,top+.34,q.z);rodMat.push(mt);mesh(g,new THREE.SphereGeometry(.055,24,16),mt,tip);
+  const wv=new THREE.Group();wv.position.copy(tip);g.add(wv);waves.push(wv);
+  for(const R of[.15,.235,.32])for(const s of[0,Math.PI]){const a=new THREE.TorusGeometry(R,.0085,8,24,1.25);a.rotateZ(-.625+s);const m=mt.clone();m.transparent=true;m.blending=THREE.AdditiveBlending;m.depthWrite=false;const o=new THREE.Mesh(a,m);o.userData.R=R;wv.add(o)}
+ }}
+
+/* ---- シーケンス図 ---- 登場者から縦線を下ろし、やり取りを矢印で結ぶ */
+const seq=new THREE.Group();scene.add(seq);
+const KC={nos:new THREE.Color(.58,.2,1.25),ln:new THREE.Color(1,.84,.64),hid:new THREE.Color(.34,.33,.46),bad:new THREE.Color(1.2,.1,.06),na:new THREE.Color(.5,.6,.72)},OFF=new THREE.Color(.045,.042,.06);
+const laneMat=new THREE.MeshBasicMaterial({color:0x6a5a96,transparent:true,opacity:.5,depthWrite:false});
+const lanes=POS.map(p=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.011,.011,1,8),laneMat);m.position.x=p.x;seq.add(m);return m});
+const arrows=STEPS.map(s=>{const x0=POS[s.a].x,x1=POS[s.b].x,d=Math.sign(x1-x0),A=V(x0+d*.06,0,0),B=V(x1-d*.3,0,0),g=new THREE.Group();seq.add(g);
+ const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{head:{value:0},c:{value:new THREE.Color()},dash:{value:0},op:{value:1},t:{value:0},cap:{value:0},n:{value:A.distanceTo(B)*3.4}},
+  vertexShader:'varying float x;void main(){x=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`uniform float head,dash,op,t,cap,n;uniform vec3 c;varying float x;void main(){float lit=smoothstep(head+.002,head-.002,x),d=mix(1.,smoothstep(.2,.26,abs(fract(x*n)-.5)),dash);
+   float flow=.5+.5*pow(.5+.5*sin(x*n*.9-t*2.2),6.),tail=exp(-max(head-x,0.)*9.)*(1.-cap);
+   gl_FragColor=vec4(((c*(1.15+flow*.6)+(c*.5+.5)*tail*2.4*(1.-dash*.7))*lit+vec3(.06,.05,.085)*(1.-lit))*d*op,1.);}`});
+ g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(A,B),40,.02,8),mat));
+ const tip=new THREE.Mesh(new THREE.ConeGeometry(.085,.26,24),new THREE.MeshBasicMaterial({transparent:true}));tip.position.set(x1-d*.17,0,0);tip.rotation.z=-d*Math.PI/2;g.add(tip);
+ const dot=new THREE.Mesh(new THREE.SphereGeometry(.05,20,14),new THREE.MeshBasicMaterial({transparent:true}));dot.position.x=x0;g.add(dot);
+ return{g,mat,tip,dot,A,B,d,p:0}});
+// 手順ごとの状態と、光が進む時間
+const stat=i=>{const sc=scen[cur],s=STEPS[i];if(sc.stop!=null&&i>sc.stop)return'off';if(s.k=='hid')return'hid';if(!s.d)return OK;if(s.iss&&sc.d[1].s==NA)return NA;const R=rulesOf(i);return R.some(r=>r[0]==BAD)?BAD:sc.d[s.d[0]].s==NA&&s.d.length<2?NA:R.every(r=>r[0]==NA)?NA:OK};
+const rulesOf=i=>{const s=STEPS[i],D=scen[cur].d;if(!s.d)return[];const R=D[s.d[0]].r.slice(s.d[1]??0,s.d[2]??99);return s.iss?[D[1].s==NA?[NA,'署名した公開鍵','問い合わせへの応答が無いので確かめられない']:[OK,'署名した公開鍵','nostrPubkey と一致'],...R]:R};
+const DUR=.74,at=i=>.8+i*DUR,END=at(STEPS.length);
+
+/* ---- 雷 ---- 折れ線を細い帯にして、常にカメラへ向ける */
+const jag=n=>{const a=new Float32Array(n);for(let s=n-1,k=1;s>1;s>>=1,k*=.56)for(let i=s>>1;i<n;i+=s)a[i]=(a[i-(s>>1)]+a[i+(s>>1)])/2+(Math.random()-.5)*2*k;return a};
+const bp=V(),bq=V(),bt=V(),b1=V(),b2=V(),bv=V(),bs=V(),bc=V();
+function bolt(n,parent=scene){
+ const g=new THREE.BufferGeometry(),pos=new Float32Array(n*6),uv=new Float32Array(n*4),ix=[],pts=Array.from({length:n},()=>V());
+ for(let i=0;i<n;i++){uv.set([i/(n-1),-1,i/(n-1),1],i*4);if(i<n-1){const a=i*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(ix);
+ const m=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:2,blending:THREE.AdditiveBlending,uniforms:{c:{value:new THREE.Color()},o:{value:0}},
+  vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 c;uniform float o;varying vec2 u;void main(){float s=u.y*u.y,e=smoothstep(0.,.06,u.x)*smoothstep(1.,.9,u.x);gl_FragColor=vec4((vec3(1.)*exp(-s*60.)*3.2+c*(exp(-s*14.)*1.5+exp(-s*3.5)*.16*(1.-s)))*o*e,1.);}'}));
+ m.frustumCulled=false;m.visible=false;parent.add(m);
+ // fn(0〜1) が通り道。amp は揺れ幅、w は帯の幅
+ m.draw=(fn,amp,w,col,o)=>{const x=jag(n),y=jag(n);bc.copy(cam.position);parent.worldToLocal(bc);
+  for(let i=0;i<n;i++){const t=i/(n-1);fn(t,bp);fn(Math.min(1,t+.02),bq);fn(Math.max(0,t-.02),bt);bt.subVectors(bq,bt).normalize();
+   b1.crossVectors(bt,Math.abs(bt.y)>.9?bs.set(1,0,0):bs.set(0,1,0)).normalize();b2.crossVectors(bt,b1);const k=amp*Math.sqrt(Math.sin(Math.PI*t)+.0001);pts[i].copy(bp).addScaledVector(b1,x[i]*k).addScaledVector(b2,y[i]*k)}
+  for(let i=0;i<n;i++){bt.subVectors(pts[Math.min(n-1,i+1)],pts[Math.max(0,i-1)]);bv.subVectors(bc,pts[i]);bs.crossVectors(bt,bv).normalize().multiplyScalar(w);
+   const p=pts[i];pos.set([p.x-bs.x,p.y-bs.y,p.z-bs.z,p.x+bs.x,p.y+bs.y,p.z+bs.z],i*6)}
+  g.attributes.position.needsUpdate=true;m.material.uniforms.c.value.copy(col);m.material.uniforms.o.value=o;m.visible=true};
+ return m}
+const trunk=[bolt(65),bolt(65),bolt(33)],twig=Array.from({length:16},()=>bolt(33));
+const ICE=new THREE.Color(.62,.78,1),HOT=new THREE.Color(1,.16,.1),VIO=new THREE.Color(.6,.3,1);
+const line=(a,b)=>(t,o)=>o.lerpVectors(a,b,t);
+let flick=0;const sa=V(),sb=V();
+// 雷は、いま進んでいる矢印だけに走る。流し終わった後は、数秒ごとに順番どおりもう一巡する
+function storm(dt,fade){
+ flick+=dt;if(flick<.05)return;flick=0;[...trunk,...twig].forEach(b=>b.visible=false);if(calm||fade<.05)return;
+ const last=scen[cur].stop??STEPS.length-1,R=.42;let i=-1,q=0,pw=1,tw=0;
+ if(T<at(last+1)+.3){i=Math.floor((T-at(0))/DUR);q=(T-at(i))/(DUR*.8)}else{const k=(T-at(last+1)-2.5)%((last+1)*R+5);if(k>0){i=Math.floor(k/R);q=(k-i*R)/(R*.8);pw=.8}}
+ if(i<0||i>last)return;const s=stat(i);if(s=='hid'||s==NA)return;const w=arrows[i],y=w.g.position.y,col=s==BAD?HOT:STEPS[i].k=='nos'?VIO:ICE,fl=()=>(.55+Math.random()*.45)*pw*fade,h=Math.min(1,q);
+ sa.copy(w.A).setY(y);sb.copy(w.B).setY(y);const a=V().lerpVectors(sa,sb,Math.max(0,h-.55)),b=V().lerpVectors(sa,sb,h);
+ if(h>.04&&q<1.25)trunk.forEach((m,j)=>m.draw(line(a,b),[.1,.2,.3][j],[.06,.04,.03][j],col,fl()*[1,.65,.4][j]));
+ if(q>.9)for(let j=0;j<6;j++){const g=Math.random()*6.283,l=.25+Math.random()*.4;twig[tw++].draw(line(b,b.clone().add(V(Math.cos(g)*l,Math.sin(g)*l,(Math.random()-.5)*.4))),.07,.024,col,fl()*.75)}
+}
+
+/* ---- トポロジ（架空のグラフ） ---- */
+const topo=new THREE.Group();topo.position.copy(MID);scene.add(topo);
+let seed=20270101;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const nodes=[{hop:0,cap:900}],edges=[];
+for(let i=0;i<30;i++){nodes.push({hop:1,cap:30+Math.pow(rnd(),3)*900});edges.push([0,i+1,Math.pow(rnd(),2.5)])}
+for(let i=0;i<118;i++){const a=1+Math.floor(Math.pow(rnd(),1.6)*30);nodes.push({hop:2,cap:8+Math.pow(rnd(),4)*400});edges.push([a,nodes.length-1,rnd()*.35]);if(rnd()<.38)edges.push([1+Math.floor(rnd()*30),nodes.length-1,rnd()*.2])}
+for(let i=0;i<16;i++)edges.push([1+Math.floor(rnd()*30),1+Math.floor(rnd()*30),rnd()*.5]);
+const hints=[149,150];nodes.push({hop:1,hint:1,cap:60},{hop:1,hint:1,cap:60});
+// 送金者のノード（利用者が指定）と、そこから支払い先のノードまでの経路候補
+const SRC=nodes.length;nodes.push({hop:2,src:1,cap:320});
+const via=edges.find(e=>nodes[e[1]].hop==2&&e[1]!=SRC&&![9,17,24].includes(e[0]));
+edges.push([9,SRC,.5],[via[1],SRC,.35],[17,SRC,.45],[24,SRC,.3],[17,149,.4],[24,150,.3]);
+const ppm=i=>20+i*37%480;
+const paths=[[SRC,9,0],[SRC,via[1],via[0],0],[SRC,17,149,0],[SRC,24,150,0]];
+const inPath=new Set(paths.flat()),isEdge=(p,e)=>p.some((n,i)=>i&&(e[0]==n&&e[1]==p[i-1]||e[1]==n&&e[0]==p[i-1]));
+const pathEdge=edges.map(e=>paths.some(p=>isEdge(p,e)));
+const want=i=>layout=='route'?(srcKnown?inPath.has(i):i==0||i==SRC||!!nodes[i].hint):i!=SRC||srcKnown;
+const wantE=i=>layout=='route'?srcKnown&&pathEdge[i]:want(edges[i][0])&&want(edges[i][1]);
+const N=nodes.length,fib=(i,n,r)=>{const y=1-2*(i+.5)/n,s=Math.sqrt(1-y*y),k=i*2.39996;return V(Math.cos(k)*s*r,y*r,Math.sin(k)*s*r)};
+{let a=0;const n1=32;for(const n of nodes)n.rad=n.hop==0?V(0,0,0):n.hop==1?fib(a++,n1,2.5):V(0,0,0);
+ for(const[i,j]of edges)if(nodes[i].hop==1&&nodes[j].hop==2&&!nodes[j].rad.lengthSq())nodes[j].rad.copy(nodes[i].rad).normalize().add(V(rnd()-.5,rnd()-.5,rnd()-.5).multiplyScalar(.75)).setLength(4.6);
+ for(const n of nodes)n.force=n.rad.clone().multiplyScalar(.8).add(V(rnd()-.5,rnd()-.5,rnd()-.5));
+ const all=[...edges,[0,149,.2],[0,150,.2]];
+ for(let it=0;it<140;it++){const c=.12*(1-it/140)+.01,f=nodes.map(()=>V(0,0,0)),d=V();
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){d.subVectors(nodes[i].force,nodes[j].force);const l=Math.max(.05,d.lengthSq());d.multiplyScalar(1.1/l/Math.sqrt(l)*Math.sqrt(l));f[i].add(d);f[j].sub(d)}
+  for(const[i,j]of all){d.subVectors(nodes[j].force,nodes[i].force);d.multiplyScalar(nodes[i].hop+nodes[j].hop<2?1.7:2.6);f[i].add(d);f[j].sub(d)}
+  nodes.forEach((n,i)=>{if(i){f[i].addScaledVector(n.force,-1.1);n.force.add(f[i].clampLength(0,8).multiplyScalar(c*.35))}})}
+ let m=0;nodes.forEach(n=>m=Math.max(m,n.force.length()));nodes.forEach(n=>{n.force.multiplyScalar(5/m);n.p=n.force.clone();n.sz=n.hop==0?.2:n.hint?.085:.03+Math.sqrt(n.cap)/30*.12})}
+const nm=new THREE.InstancedMesh(new THREE.SphereGeometry(1,20,14),new THREE.MeshStandardMaterial({color:0xffffff,metalness:.85,roughness:.2,envMapIntensity:1.3}),N);
+const em=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,6,1,true),new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),edges.length);
+const hm=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,8),new THREE.MeshBasicMaterial({color:AMB.clone().multiplyScalar(2.2)}),44);
+const pc=mesh(topo,new THREE.SphereGeometry(.2,32,20),new THREE.MeshBasicMaterial({color:AMB.clone().multiplyScalar(2.6)}));
+const pick=mesh(topo,new THREE.TorusGeometry(1,.035,8,64),new THREE.MeshBasicMaterial({color:0xffffff}));
+nm.frustumCulled=em.frustumCulled=hm.frustumCulled=false;topo.add(nm,em,hm);
+{const c=new THREE.Color();nodes.forEach((n,i)=>nm.setColorAt(i,n.hint?c.copy(AMB):c.setScalar(n.hop==1?.95:.55)));
+ edges.forEach((e,i)=>{const k=nodes[e[1]].hop==1?.11+e[2]*.5:.035+e[2]*.12;em.setColorAt(i,c.setRGB(k*.84,k*.94,k*1.1))})}
+const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),UP=V(0,1,0),D=V(),C=V();
+const stick=(im,i,a,b,r)=>{D.subVectors(b,a);const l=D.length()||1e-4;Q.setFromUnitVectors(UP,D.divideScalar(l));C.addVectors(a,b).multiplyScalar(.5);im.setMatrixAt(i,M.compose(C,Q,V(r,l,r)))};
+nodes.forEach((n,i)=>{n.route=n.p.clone().multiplyScalar(.5)});
+paths.forEach((p,k)=>p.forEach((i,j)=>{const x=-4.9+9.8*j/(p.length-1);nodes[i].route=V(x,i==0||i==SRC?0:[2.05,.7,-.7,-2.05][k],i==0||i==SRC?0:[-.5,.9,-.9,.5][k])}));
+nodes[SRC].sz=.15;nodes[SRC].force=V(-4.3,-1.9,1.6);const ev=edges.map(()=>0);let lt=1;
+const goal=n=>layout=='route'?n.route:layout=='radial'?n.rad:n.force;
+function relayout(now){nodes.forEach((n,i)=>{n.a=n.p.clone();n.va=n.v??0});edges.forEach((e,i)=>e.va=ev[i]);lt=now?1:0;placeTopo()}
+function placeTopo(){const k=lt<.5?4*lt**3:1-Math.pow(2-2*lt,3)/2;
+ nodes.forEach((n,i)=>{n.p.lerpVectors(n.a,goal(n),k);n.v=n.va+((want(i)?1:0)-n.va)*k;nm.setMatrixAt(i,M.compose(n.p,Q.identity(),C.setScalar(i?Math.max(.0001,n.sz*n.v*(layout=='route'?1+.5*k:1)):.0001)))});
+ edges.forEach((e,i)=>{ev[i]=e.va+((wantE(i)?1:0)-e.va)*k;stick(em,i,nodes[e[0]].p,nodes[e[1]].p,ev[i]*(layout=='route'?.009+e[2]*.022:.0035+(nodes[e[1]].hop==1?e[2]*.02:e[2]*.006)))});
+ let q=0;for(const h of hints)for(let i=0;i<22;i++){const a=V().lerpVectors(nodes[h].p,nodes[0].p,i/22),b=V().lerpVectors(nodes[h].p,nodes[0].p,(i+.5)/22);stick(hm,q++,a,b,layout=='route'?.019:.011)}
+ pc.position.copy(nodes[0].p);nm.instanceMatrix.needsUpdate=em.instanceMatrix.needsUpdate=hm.instanceMatrix.needsUpdate=true}
+relayout(true);
+
+
+const nameOf=i=>i==0?tr('支払い先のノード'):i==SRC?tr(srcKnown?'送金者のノード':'送金者のノードは不明'):nodes[i].hint?tr('中継ノード {0}',i-148):tr('架空ノード {0}',String(i).padStart(3,'0'));
+const capOf=n=>n.hint?tr('容量は不明'):(n.cap/100).toFixed(2)+' BTC';
+const near=i=>{const m=new Map();edges.forEach((e,x)=>{if(e[0]!=e[1]&&e.includes(i)&&wantE(x)){const j=e[0]==i?e[1]:e[0];m.set(j,Math.max(m.get(j)||0,e[2]))}});if(i==0)hints.forEach(h=>m.set(h,.01));if(hints.includes(i))m.set(0,1);return[...m].sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+const arcs=Array.from({length:16},()=>bolt(33,topo));let arcT=9,segsT=[],aflick=0;
+// 経路候補の表示では、選んだ候補（または選んだノードを通る候補）だけを明るくする
+const active=()=>paths.map((p,i)=>i).filter(i=>pathSel>=0?i==pathSel:picked==0||picked==SRC||paths[i].includes(picked));
+function paint(){const c=new THREE.Color();
+ if(layout=='route'){const on=active().map(i=>paths[i]),s=new Set(on.flat());
+  nodes.forEach((n,i)=>{const k=i==SRC&&!srcKnown?.12:!srcKnown||s.has(i)?1:.2;nm.setColorAt(i,n.hint?c.copy(AMB).multiplyScalar(k):c.setScalar(k))});
+  edges.forEach((e,i)=>{const k=on.some(p=>isEdge(p,e))?.95:.1;em.setColorAt(i,c.setRGB(k*.84,k*.94,k*1.1))});
+  for(let i=0;i<44;i++)hm.setColorAt(i,c.setScalar(!srcKnown||s.has(hints[i/22|0])?1:.1))}
+ else{const on=picked>0,nb=new Set(near(picked));
+  nodes.forEach((n,i)=>{const k=!on||i==picked||i==SRC||nb.has(i)?1:.22;nm.setColorAt(i,n.hint?c.copy(AMB).multiplyScalar(k):c.setScalar((n.src?1.2:n.hop==1?.95:.55)*k))});
+  edges.forEach((e,i)=>{let k=nodes[e[1]].hop==1?.11+e[2]*.5:.035+e[2]*.12;if(on)k=e.includes(picked)?Math.max(.9,k*3):k*.3;em.setColorAt(i,c.setRGB(k*.84,k*.94,k*1.1))});
+  for(let i=0;i<44;i++)hm.setColorAt(i,c.setScalar(1))}
+ nm.instanceColor.needsUpdate=em.instanceColor.needsUpdate=hm.instanceColor.needsUpdate=true}
+function spark(){arcT=0;segsT=layout!='route'?near(picked).slice(0,10).map(j=>[picked,j,0]):!srcKnown?[]:active().flatMap(i=>paths[i].slice(1).map((n,j)=>[paths[i][j],n,j*.2])).slice(0,16)}
+function choose(i,move=true){picked=i;pathSel=-1;paint();spark();ui();if(!move)return;
+ if(i==0||layout=='route'){if(i==0){const[p,t]=home();fly(p,t)}return}
+ const w=nodes[i].p.clone().applyMatrix4(topo.matrixWorld),d=cam.position.clone().sub(ctl.target).setLength(fitT*.62);fly(w.clone().add(d),w,1.3)}
+function choosePath(i){pathSel=pathSel==i?-1:i;picked=0;paint();spark();ui()}
+function setLayout(k){layout=k;picked=0;pathSel=-1;relayout();paint();spark();arcT=-1;ui();const[p,t]=home();fly(p,t,1.6)}
+function setSrc(v){srcKnown=v;picked=0;pathSel=-1;relayout();paint();spark();arcT=-.8;ui()}
+function crackle(dt){arcT+=dt;aflick+=dt;if(aflick<.05)return;aflick=0;const f=1-Math.max(0,arcT-.35)/.75;arcs.forEach((b,i)=>{b.visible=false;const s=segsT[i];if(calm||!s||f<=0)return;const g=Math.min(1,(arcT-s[2])/.2);if(g<=0)return;const a=nodes[s[0]].p,z=nodes[s[1]].p;b.draw((t,o)=>o.lerpVectors(a,z,t*g),.16,.04,ICE,f*(.5+Math.random()*.5))})}
+
+/* ---- カメラ ---- */
+const ctl=new OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.dampingFactor=.06;ctl.minDistance=4;ctl.maxDistance=60;ctl.rotateSpeed=.6;
+let W,H,fit=20,fitT=20,fitR=20,narrow=false,ppu=50,cy=0,labY=0;
+const comp=new EffectComposer(renderer,new THREE.WebGLRenderTarget(8,8,{type:THREE.HalfFloatType,samples:4}));
+comp.addPass(new RenderPass(scene,cam));const bloom=new UnrealBloomPass(new THREE.Vector2(8,8),.42,.75,.95);comp.addPass(bloom);comp.addPass(new OutputPass());
+const size=()=>{W=innerWidth;H=innerHeight;narrow=W<=900;const pr=Math.min(devicePixelRatio,1.5);renderer.setPixelRatio(pr);renderer.setSize(W,H);comp.setPixelRatio(pr);comp.setSize(W,H);
+ cam.aspect=W/H;const pw=narrow?0:388,ph=narrow?H*.32:0;cam.setViewOffset(W,H,pw/2,ph/2-(narrow?0:10),W,H);
+ bgU.res.value.set(W*pr,H*pr);bgU.c.value.set((W-pw)/2/W,narrow?.7:.52);const tan=Math.tan(cam.fov*Math.PI/360);fitT=5.5/(tan*Math.min((H-ph-(narrow?110:60))/H,(W-pw)/H));fitR=Math.max(6.5/(tan*(W-pw)/H),3.9/(tan*(H-ph-(narrow?110:60))/H));
+ // 縦の並びは、空いている高さに合わせて伸び縮みさせる
+ const top=narrow?(W<560?184:146):142,bot=narrow?H*.3+58:78,aw=W-pw-(narrow?6:44),ah=H-top-bot,ht=Math.min(15,Math.max(9.6,16.4*ah/aw));ppu=Math.min(aw/16.4,ah/ht);fit=H/(2*tan*ppu);
+ cy=((top+ah/2)-(H/2-(ph/2-(narrow?0:10))))/ppu;const y0=ht/2;POS.forEach(p=>p.y=y0-1.1);labY=y0-2.3;const lt=labY-(narrow?(W<560?58:42):80)/ppu,st=(lt+y0)/13.3;
+ arrows.forEach((a,i)=>a.g.position.y=lt-st*(i+.8));lanes.forEach(m=>{m.scale.y=lt+y0;m.position.y=(lt-y0)/2});MID.y=y0-1.1;topo.position.copy(MID);document.documentElement.style.setProperty('--lw',Math.min(150,2.52*ppu-(narrow?0:8))+'px')};
+
+size();let tw=null;
+const home=()=>mode=='topo'?[MID.clone().add((layout=='route'?V(.1,.24,1):V(.28,.2,1)).normalize().multiplyScalar(layout=='route'?fitR:fitT)),MID.clone()]:[V(-.1,.06,1).normalize().multiplyScalar(fit).add(V(0,cy,0)),V(0,cy,0)];
+const fly=(p,t,s=1.8)=>{if(calm)s=.01;tw={p0:cam.position.clone(),t0:ctl.target.clone(),p,t,k:0,s}};
+{const[p,t]=home();cam.position.copy(p).multiplyScalar(1.18);ctl.target.copy(t);fly(p,t,3.2)}
+ctl.addEventListener('start',()=>tw=null);
+addEventListener('resize',()=>{size();const[p,t]=home();fly(p,t,.01)});
+
+/* ---- 画面の文字 ---- */
+const esc=s=>s.replace(/[&<]/g,c=>c=='&'?'&amp;':'&lt;');
+const lab=names.map((n,i)=>{const b=document.createElement('button');b.onclick=()=>{sel=100+i;ui()};$('#labels').append(b);return b});
+const rows=STEPS.map((s,i)=>{const b=document.createElement('button');b.onclick=()=>{sel=i;ui()};$('#labels').append(b);return b});
+const MARK={ok:'●',bad:'×',na:'◌',off:'–',hid:''};
+const segText=()=>{};
+const roles=[SRC,0].map(i=>{const d=document.createElement('div');d.className='role';$('#labels').append(d);return[d,i]});
+const mids=[...inPath].filter(i=>i!=0&&i!=SRC).map(i=>{const d=document.createElement('div');d.className='url mid';$('#labels').append(d);return[d,i]});
+const rule=(a,b,c='')=>`<div class="rule ${c}"><i>${a}</i><div>${b}</div></div>`;let uiKey='';
+function ui(){
+ mids.forEach(([d,i])=>d.innerHTML=nameOf(i)+(nodes[i].hint?'<br>'+tr('経路ヒント'):''));
+ roles[0][0].innerHTML=`<b>${tr('送金者のノード')}</b><span>${tr(srcKnown?'指定したノード':'不明')}</span>`;roles[1][0].innerHTML=`<b>${tr('支払い先のノード')}</b><span>${tr('インボイスの支払い先')}</span>`;
+ document.querySelectorAll('#view button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==mode));
+ const o=$('#opts');o.innerHTML='';const list=mode=='flow'?Object.entries(scen).map(([k,v])=>[k,v.n]):[['route','経路候補だけ'],['force','周辺も表示'],['radial','周辺（Radial）']];
+ for(const[k,n]of list){const b=document.createElement('button');b.textContent=tr(n);b.setAttribute('aria-pressed',k==(mode=='flow'?cur:layout));b.onclick=()=>{if(mode=='flow'){cur=k;sel=scen[k].sel;start();const[p,t]=home();fly(p,t);ui()}else setLayout(k)};o.append(b)}
+ const S=scen[cur].d;lab.forEach((b,i)=>{b.setAttribute('aria-pressed',sel==100+i);b.innerHTML=`<b>${tr(names[i])}</b><small>${tr(role[i])}</small>`});
+ rows.forEach((b,i)=>{const s=STEPS[i],q=stat(i);b.className=`step ${s.k} ${q}`;b.setAttribute('aria-pressed',sel==i);b.setAttribute('aria-label',`${i+1}. ${tr(s.t)} ${WORD[q]?tr(WORD[q]):''}`);b.innerHTML=`<i>${i+1}</i><span>${tr(narrow&&W<560?s.m:s.t)}</span>${MARK[q]?`<em>${MARK[q]}</em>`:''}`});
+ $('#zap').style.display=mode=='flow'?'':'none';$('#replay').textContent=tr(mode=='flow'?'もう一度流す':'全体を表示');
+ const legend=(a,b)=>rule(tr('線の意味'),`${tr(a)}<br>${tr('明るい破線: 経路ヒント')}<br>${tr(b)}`);
+ let raw='';
+ if(mode=='flow'){
+  if(sel>=100){const i=sel-100;$('#main').innerHTML=`<h2>${tr(names[i])}</h2><p>${tr(ROLE[i])}</p>`+[['送る',s=>s.a==i],['受け取る',s=>s.b==i]].map(([w,f])=>rule(tr(w),`<div class="nb">${STEPS.map((s,j)=>f(s)?`<button data-s="${j}"><span>${j+1}. ${tr(s.t)}</span></button>`:'').join('')}</div>`)).join('');
+   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{sel=+b.dataset.s;ui()})}
+  else{const s=STEPS[sel],q=stat(sel),off=q=='off';raw=off?'':s.j??(s.d?S[s.d[0]].j:'');
+   $('#main').innerHTML=(s.c?`<div class="nip">${s.c.map(x=>`<b>${x}</b>`).join('')}</div>`:'')+`<h2>${sel+1}. ${tr(s.t)}</h2><p>${tr(names[s.a])} → ${tr(names[s.b])}<br>${tr(off?'インボイスの金額の違反が見つかったので、支払いの前で止めた。':s.p)}</p>`+(off?'':rulesOf(sel).map(r=>rule(tr(WORD[r[0]]),`${tr(r[1])}<div>${tr(r[2])}</div>`,r[0])).join(''))+(s.topo&&!off?`<button class="lk" id="cand">${tr('経路候補をトポロジで見る')}</button>`:'');
+   if($('#cand'))$('#cand').onclick=()=>$('#view').children[1].click()}
+  $('#raw').innerHTML=esc(tr(raw)).replace(/"(kind|id|pubkey|sig|tags|content|nostrPubkey|allowsNostr|ids|REQ)"/g,'<mark>$&</mark>');
+  $('#note').textContent=tr('破線は、公開情報から確認できないやり取りです。Zap Receipt は支払いの証明ではありません。ウォレットサービスを信頼することが前提です。画面の値はすべて架空です。')}
+ else{
+  if(layout=='route'&&picked==0){const L=paths.map((p,i)=>({i,n:p.length-2,h:p.some(x=>nodes[x].hint),fee:p.slice(1,-1).reduce((s,x)=>s+1+21*ppm(x)/1e6,0)})).sort((a,b)=>a.fee-b.fee);
+   $('#main').innerHTML=`<h2>${tr('経路候補')}</h2><p>${tr('公開情報から計算した候補。実際に通った経路ではない')}</p>`+
+   rule(tr('送金者のノード'),`${tr(srcKnown?'架空のノード':'不明')}<div>${tr(srcKnown?'利用者が指定したもの。Zap Receipt からは分からない':'Zap Receipt からは分からない。指定すると経路候補を計算できる')}</div><button class="lk" id="src">${tr(srcKnown?'不明のときの表示を見る':'送金者のノードを指定する')}</button>`)+
+   rule(tr('支払い先のノード'),`${tr('インボイスを発行したノード')}<div>${tr('ウォレットサービスのノードであることが多い')}</div>`)+
+   (srcKnown?rule(tr('候補'),`<div class="nb">${L.map((l,k)=>`<button data-p="${l.i}" aria-pressed="${pathSel==l.i}"><span>${tr('候補 {0}',k+1)}</span><em>${tr(l.h?'中継 {0}・経路ヒント　約 {1} sat':'中継 {0}　約 {1} sat',l.n,Math.ceil(l.fee))}</em></button>`).join('')}</div>`):'')+legend('白い線: 公開チャネル','放電: 経路候補の目印。送金ではない');
+   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>choosePath(+b.dataset.p));$('#src').onclick=()=>setSrc(!srcKnown)}
+  else{const n=nodes[picked],nb=near(picked),t=picked==0?tr('インボイスの支払い先'):picked==SRC?tr(srcKnown?'利用者が指定したノード（架空）':'Zap Receipt からは分からない'):n.hint?tr('経路ヒントの中継ノード'):tr('支払い先のノードから、チャネル {0} 本先のノード',n.hop);
+   $('#main').innerHTML=`<h2>${nameOf(picked)}</h2><p>${t}</p>`+
+   [['公開鍵',tr((picked*7919+4096).toString(16).padStart(4,'0')+'…架空…'+(picked*104729+65536).toString(16).slice(-4))],['つながり',tr('{0} ノード（表示中）',nb.length)],['容量',n.hint?tr('不明（非公開チャネル）'):capOf(n)],['手数料の目安',n.hint?tr('インボイスに記載（架空）'):tr('基本 1 sat ＋ {0} ppm',ppm(picked))],['取得元',tr('架空のデータ')]].map(r=>rule(tr(r[0]),r[1])).join('')+
+   rule(tr('つながる先'),`<div class="nb">${nb.slice(0,8).map(j=>`<button data-n="${j}"><span>${nameOf(j)}</span><em>${capOf(nodes[j])}</em></button>`).join('')}${nb.length>8?`<div>${tr('ほか {0} ノード',nb.length-8)}</div>`:''}</div>`)+legend('白い線: 公開チャネル。太いほど容量が大きい','放電: 選んだノードの目印。送金ではない');
+   document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>choose(+b.dataset.n))}
+  $('#note').textContent=tr('公開情報から描いた接続の候補です。実際の送金経路ではありません。')}
+ $('#main').insertAdjacentHTML('beforeend',`<p class="mn">${$('#note').textContent}</p>`);
+ $('#w2').style.display=raw?'':'none';
+ // 選ぶ物が替わったときだけ、ウインドウを開き直す
+ const key=[mode,cur,sel,layout,picked].join();if(key!=uiKey){uiKey=key;$('#main').scrollTop=0;['#w1','#w2'].forEach(q=>{const e=$(q);e.classList.remove('in');void e.offsetWidth;e.classList.add('in')})}
+}
+// ウインドウはポインターの動きにごくわずかに応え、選んだ物と細い線でつながる
+let mx=0,my=0,sx=0,sy=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+function pane(dt){if(narrow)return;const k=calm?0:1-Math.exp(-dt*4),p=$('#panel');sx+=(mx-sx)*k;sy+=(my-sy)*k;p.style.setProperty('--ry',(-7+sx*3).toFixed(2)+'deg');p.style.setProperty('--rx',(-sy*2.4).toFixed(2)+'deg');
+ const tie=$('#tie');if(mode=='topo')pv.copy(nodes[picked].p).applyMatrix4(topo.matrixWorld).add(bq.set(0,.24,0));else if(sel>=100)pv.copy(POS[sel-100]).add(bq.set(.95,0,0));else{const w=arrows[sel],s=STEPS[sel];pv.set(Math.max(POS[s.a].x,POS[s.b].x)+.14,w.g.position.y,0)}
+ pv.project(cam);const x=(pv.x+1)/2*W,y=(1-pv.y)/2*H,r=$('#w1').getBoundingClientRect(),y2=mode=='topo'?170:Math.min(Math.max(y,r.top+40),r.bottom-40),ok=x>10&&x<r.left-20&&y>60&&(mode=='topo'?topK>.9:topK<.1);tie.style.opacity=ok?1:0;
+ if(ok){const e=Math.min(Math.abs(y-y2)*.55,(r.left-x)*.5);tie.children[0].setAttribute('d',mode=='topo'?`M${x} ${y}L${x+e} ${y2}H${r.left+2}`:`M${x} ${y}H${Math.max(x,r.left-26)}L${r.left+2} ${y2}`);tie.children[1].setAttribute('cx',x);tie.children[1].setAttribute('cy',y)}}
+document.querySelectorAll('#view button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;if(mode=='topo'){choose(0,false);arcT=-1.4}ui();const[p,t]=home();fly(p,t,2.6)});
+$('#replay').onclick=()=>{if(mode=='topo')return choose(0);start();const[p,t]=home();fly(p,t)};
+let dn=null;renderer.domElement.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+const find=e=>{let b=-1,bd=28;const v=V(),to=(x,y,l)=>{const d=Math.hypot((x+1)/2*W-e.clientX,(1-y)/2*H-e.clientY);if(d<l)return d;return 1e9};
+ if(mode=='topo')nodes.forEach((n,i)=>{if(n.v<.5)return;v.copy(n.p).applyMatrix4(topo.matrixWorld).project(cam);const d=to(v.x,v.y,28);if(d<bd){bd=d;b=i}});
+ else{bd=1e8;const l=ppu*1.25*fit/cam.position.distanceTo(ctl.target);POS.forEach((p,i)=>{v.copy(p).project(cam);const d=to(v.x,v.y,l);if(d<bd){bd=d;b=i}})}return b};
+let hov=-1;renderer.domElement.addEventListener('pointermove',e=>{if(e.buttons)return;hov=find(e);renderer.domElement.style.cursor=hov<0?'grab':'pointer'});
+renderer.domElement.addEventListener('pointerleave',()=>hov=-1);
+renderer.domElement.addEventListener('pointerup',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>5)return;const b=find(e);hov=-1;if(b<0)return;mode=='topo'?choose(b):lab[b].click()});
+const tags=[0,1].map(()=>{const d=document.createElement('div');d.className='tag glass';document.body.append(d);return d});
+function tag(d,i,show){if(!show||i<0){d.style.opacity=0;return}const n=nodes[i],v=n.p.clone().applyMatrix4(topo.matrixWorld).project(cam),x=(v.x+1)/2*W,y=(1-v.y)/2*H;if(d.dataset.i!=i){d.dataset.i=i;d.innerHTML=`<b>${nameOf(i)}</b><span>${i==0?'':(n.hint?tr('経路ヒント'):tr('チャネル {0} 本先',n.hop))+'　'}${capOf(n)}</span>`}
+ d.style.opacity=x>0&&x<W-(narrow?40:400)?1:0;d.style.transform=`translate(${x+16}px,${y-22}px)`}
+
+/* ---- 時間の進行 ---- */
+let T=0,topK=0;const lv=[0,0,0,0,0,0],rl=[0,0,0,0,0];
+function start(){T=calm?99:0;lv.fill(0);rl.fill(0)}
+start();ui();
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const clock=new THREE.Clock(),tmp=new THREE.Color(),pv=V();
+function frame(fixed){
+ const dt=typeof fixed=='number'&&fixed<1?fixed:Math.min(clock.getDelta(),.05);T+=dt;const sc=scen[cur],el=clock.elapsedTime;
+ topK+=((mode=='topo'?1:0)-topK)*(calm?1:1-Math.exp(-dt*2.6));const tk=topK<.002?0:topK>.998?1:topK;
+ const op=1-cl(tk*1.6);seq.visible=op>.01;laneMat.opacity=.5*op;
+ arrows.forEach((a,i)=>{const q=stat(i),p=q=='off'?0:ease(cl((T-at(i))/(DUR*.8))),c=q==BAD?KC.bad:q==NA?KC.na:KC[STEPS[i].k],u=a.mat.uniforms;a.p=p;u.head.value=p*1.003;u.c.value.copy(c);u.dash.value=q=='hid'||q==NA||q=='off'&&STEPS[i].k=='hid'?1:0;u.op.value=op*(sel==i?1.35:1);u.t.value=calm?0:el;u.cap.value=cl((T-at(i)-DUR)/.6);
+  a.tip.material.color.copy(OFF).lerp(tmp.copy(c).multiplyScalar(1.5),cl((p-.9)*10));a.tip.material.opacity=a.dot.material.opacity=op;a.dot.material.color.copy(OFF).lerp(tmp,cl(p*8))});
+ for(let i=0;i<6;i++){const on=STEPS.some((s,j)=>(s.a==i&&arrows[j].p>.02)||(s.b==i&&arrows[j].p>.95));lv[i]+=((on?1:0)-lv[i])*(1-Math.exp(-dt*3));accent[i].color.setRGB(.012,.013,.015).lerp(tmp.copy(stageCol[i]).multiplyScalar(1.7),lv[i]);
+  const g=stages[i];if(i!=3){const e=tk*tk*26;g.position.set(POS[i].x+(i<3?-e:e),POS[i].y,0);g.visible=tk<.85}else{g.position.copy(POS[3]);g.scale.setScalar(Math.max(.001,BASE*(1-cl(tk*1.5))));g.visible=tk<.66}}
+ rodMat.forEach((m,i)=>{const h=sc.d[3].r[i][0]==OK&&arrows[11].p>.95?1:0;rl[i]+=(h-rl[i])*(1-Math.exp(-dt*4));m.color.setRGB(.05,.053,.06).lerp(tmp.copy(NOS).multiplyScalar(3.2),rl[i]);waves[i].quaternion.copy(cam.quaternion);waves[i].visible=rl[i]>.02;waves[i].children.forEach(o=>{const s=calm?.6:.18+.82*Math.pow(.5+.5*Math.sin(el*2.2-o.userData.R*16-i*.5),2);o.material.color.copy(NOS).multiplyScalar(3*s*rl[i])})});
+ if(!calm){if(layout!='route'&&picked<1)topo.rotation.y+=dt*.018}if(layout=='route')topo.rotation.y*=Math.exp(-dt*3);
+ topo.visible=tk>.02;topo.scale.setScalar(Math.max(.001,ease(cl((tk-.15)/.85))));
+ if(lt<1&&topo.visible){lt=calm?1:Math.min(1,lt+dt/1.5);placeTopo()}
+ pick.visible=picked>0&&nodes[picked].v>.5;pick.position.copy(nodes[picked].p);pick.scale.setScalar(nodes[picked].sz*1.9);pick.quaternion.copy(topo.quaternion).invert().multiply(cam.quaternion);
+ if(tw){tw.k=Math.min(1,tw.k+dt/tw.s);const e=ease(tw.k);cam.position.lerpVectors(tw.p0,tw.p,e);ctl.target.lerpVectors(tw.t0,tw.t,e);if(tw.k>=1)tw=null}
+ ctl.update();topo.updateMatrixWorld();storm(dt,1-cl(tk*2));crackle(tk>.6?dt:0);
+ tag(tags[0],layout=='route'||picked==0||picked==SRC?-1:picked,tk>.9&&mode=='topo');tag(tags[1],hov==picked||hov==0||hov==SRC||(layout=='route'&&W>=560)?-1:hov,tk>.9&&mode=='topo');
+ lab.forEach((b,i)=>{pv.copy(POS[i]).setY(labY).project(cam);const x=(pv.x+1)/2*W,y=(1-pv.y)/2*H;b.style.transform=`translate(${x}px,${y}px) translate(-50%,0)`;const v=tk<.1&&x>20&&x<(narrow?W:W-420);b.style.opacity=v?1:0;b.style.visibility=v?'visible':'hidden'});
+ const put=(d,p,v,up=-100)=>{pv.copy(p).project(cam);const x=(pv.x+1)/2*W,y=(1-pv.y)/2*H;v=v&&x>20&&x<(narrow?W:W-420)&&y>90&&y<H-(narrow?H*.38+40:70);d.style.transform=`translate(${x}px,${y}px) translate(-50%,${up}%)`;d.style.opacity=v?1:0};
+ const tp=i=>bp.copy(nodes[i].p).applyMatrix4(topo.matrixWorld),T1=tk>.9&&mode=='topo';roles.forEach(([d,i])=>put(d,tp(i).add(bq.set(0,-.38,0)),T1&&(i==0||srcKnown||layout=='route'),0));mids.forEach(([d,i])=>{const dn=nodes[i].route.y<0;put(d,tp(i).add(bq.set(0,dn?-.22:.24,0)),T1&&layout=='route'&&lt>.9&&W>=560&&(srcKnown||nodes[i].hint),dn?0:-100)});
+ rows.forEach((b,i)=>{const a=arrows[i];pv.set(POS[STEPS[i].a].x+a.d*Math.min(2.1,Math.abs(POS[STEPS[i].b].x-POS[STEPS[i].a].x)/2),a.g.position.y,0).project(cam);const x=(pv.x+1)/2*W,y=(1-pv.y)/2*H,v=tk<.1&&x>0&&x<(narrow?W:W-420);b.style.transform=`translate(${x}px,${y-2}px) translate(-50%,-100%)`;b.style.opacity=v?.38+.62*cl(a.p*6):0;b.style.visibility=v?'visible':'hidden'});
+ {const D=100,hh=D*Math.tan(cam.fov*Math.PI/360),ph=narrow?H*.32:0,pw=narrow?0:388,topo2=tk>.5,near=cl((fit*.95-cam.position.distanceTo(ctl.target))/(fit*.3));
+  const s=hh*2*((H-ph)/H)*(narrow?.62:.82);bird.quaternion.copy(cam.quaternion);bird.scale.setScalar(s);bird.position.set(s*.06+(narrow?0:(1-tk)*78*hh*2/H),-hh*(narrow?.06:.075),-D).applyMatrix4(cam.matrixWorld);
+  bird.material.opacity=(.22+.04*rl[0])*(1-.55*(topo2?0:near))}
+ pane(dt);comp.render(dt);
+}
+renderer.setAnimationLoop(()=>frame());
+window.__mock={hold(){renderer.setAnimationLoop(null)},choose,step(s){for(let i=0;i<s*30;i++)frame(1/30)}};
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+{ "name": "ZapFlow.ViewModel", "rootNamespace": "ZapFlow.ViewModel", "references": ["ZapFlow.Domain", "ZapFlow.Application"], "autoReferenced": true, "noEngineReferences": true }
